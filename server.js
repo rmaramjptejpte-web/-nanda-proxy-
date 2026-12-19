@@ -102,7 +102,7 @@ function requireAuth(req, res, next) {
     return next();
   }
   return res.status(401).json({ error: 'Unauthorized' });
-}}
+}
 function requireVault(req, res, next) {
   if (req.user && req.user.vaultUnlocked) return next();
   return res.status(403).json({ error: 'Hidden Power Vault locked' });
