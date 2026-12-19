@@ -897,7 +897,7 @@ app.post('/api/vault/unlock', requireAuth, async (req, res) => {
 });
 
 app.post('/api/vault/lock', requireAuth, (req, res) => {
-  const s = getSession(req);  
+  const s = getSession(req);
   if (s) sessions.set(s.sid, { ...s, vaultUnlocked: false });
   res.json({ ok: true });
 });
