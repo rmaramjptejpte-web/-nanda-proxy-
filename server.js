@@ -1,137 +1,130 @@
+require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
-const axios = require('axios');
+const nodemailer = require('nodemailer');
 
 const app = express();
-// Render apna PORT khud deta hai; local pe 3001 chalega
-const PORT = process.env.PORT || 3001;
-const GRAPH_VERSION = 'v21.0';
+app.use(cors({ origin: process.env.ALLOWED_ORIGIN || '*' }));
+app.use(express.json({ limit: '5mb' }));
 
-// Optional: BOT ke /api/* ke liye secret token (Render > Environment me daalo)
-const PROXY_SECRET_TOKEN = process.env.PROXY_SECRET_TOKEN || '';
-
-app.use(cors()); // CORS ON: kisi bhi HTML se connect ho sakta hai
-app.use(express.json());
-
-// 1) Health check
-app.get('/', (req, res) => {
-  res.send('Nanda Media Proxy Chal Raha Hai!');
-});
-
-// Number ko sirf digits me badlo (+91 98765-43210 -> 919876543210)
-const cleanNumber = (n) => String(n || '').replace(/\D/g, '');
-
-// WhatsApp ko message bhejne ka common function
-async function sendWhatsApp({ to, message, phoneId, token, templateName, languageCode, variables }) {
-  const url = `https://graph.facebook.com/${GRAPH_VERSION}/${phoneId}/messages`;
-
-  let body;
-  if (templateName) {
-    body = {
-      messaging_product: 'whatsapp',
-      to: cleanNumber(to),
-      type: 'template',
-      template: {
-        name: templateName,
-        language: { code: languageCode || 'en' },
-        ...(variables && variables.length
-          ? {
-              components: [
-                {
-                  type: 'body',
-                  parameters: variables.map((v) => ({ type: 'text', text: String(v) })),
-                },
-              ],
-            }
-          : {}),
-      },
-    };
-  } else {
-    body = {
-      messaging_product: 'whatsapp',
-      to: cleanNumber(to),
-      type: 'text',
-      text: { body: message },
-    };
+function requireAuth(req, res, next) {
+  const secret = process.env.PROXY_SECRET_TOKEN || '';
+  if (!secret) return res.status(503).json({ error: 'PROXY_SECRET_TOKEN missing in .env' });
+  const provided = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const a = Buffer.from(provided);
+  const b = Buffer.from(secret);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: 'Unauthorized' });
   }
-
-  const r = await axios.post(url, body, {
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    timeout: 20000,
-  });
-  return r.data;
+  next();
 }
 
-const errText = (err) =>
-  (err.response && err.response.data && err.response.data.error && err.response.data.error.message) ||
-  err.message;
+const ok = (v) => Boolean(v && String(v).trim());
 
-// 2) Simple send API  ->  { to, message, phoneId, token }
-app.post('/send', async (req, res) => {
-  const { to, message, phoneId, token } = req.body || {};
-  if (!to || !message || !phoneId || !token) {
-    return res.status(400).json({ success: false, error: 'to, message, phoneId aur token chahiye' });
-  }
-  try {
-    const data = await sendWhatsApp({ to, message, phoneId, token });
-    res.json({ success: true, data });
-  } catch (err) {
-    res.status(err.response ? err.response.status : 500).json({
-      success: false,
-      error: errText(err),
-      details: err.response ? err.response.data : null,
-    });
-  }
+app.get('/api/status', requireAuth, (req, res) => {
+  res.json({
+    ok: true,
+    details: {
+      whatsapp: { on: ok(process.env.WHATSAPP_PHONE_NUMBER_ID) && ok(process.env.WHATSAPP_ACCESS_TOKEN), reason: 'Missing WhatsApp keys' },
+      gmail: { on: ok(process.env.GMAIL_USER) && ok(process.env.GMAIL_APP_PASSWORD), reason: 'Missing Gmail App Password' },
+      instagram: { on: ok(process.env.INSTAGRAM_USER_ID) && ok(process.env.INSTAGRAM_ACCESS_TOKEN), reason: 'Missing Instagram keys' },
+      sms: { on: ok(process.env.FAST2SMS_API_KEY), reason: 'Missing Fast2SMS key' }
+    }
+  });
 });
 
-// ---- Neeche wale 2 routes aapke Nanda Media BOT (index.html) ke liye hain ----
-const checkAuth = (req, res, next) => {
-  if (!PROXY_SECRET_TOKEN) return next();
-  if (req.headers.authorization === `Bearer ${PROXY_SECRET_TOKEN}`) return next();
-  res.status(401).json({ error: 'Galat PROXY_SECRET_TOKEN' });
-};
+async function sendWhatsApp(item, creds, waTemplate) {
+  const phoneId = creds.phoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const token = creds.accessToken || process.env.WHATSAPP_ACCESS_TOKEN;
+  if (!phoneId || !token) throw new Error('WhatsApp keys missing');
+  const to = String(item.to || '').replace(/\D/g, '');
+  const body = waTemplate
+    ? { messaging_product: 'whatsapp', to, type: 'template', template: { name: waTemplate, language: { code: 'en_US' } } }
+    : { messaging_product: 'whatsapp', to, type: 'text', text: { body: item.message || '' } };
+  const r = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error(`WhatsApp HTTP ${r.status}`);
+}
 
-// BOT ka "प्रॉक्सी कनेक्शन जाँचें" button isse check karta hai
-app.get('/api/status', checkAuth, (req, res) => {
-  res.json({ ok: true, channels: { whatsapp: true } });
-});
+async function sendGmail(item, creds) {
+  const user = creds.user || process.env.GMAIL_USER;
+  const pass = creds.appPassword || process.env.GMAIL_APP_PASSWORD;
+  if (!user || !pass) throw new Error('Gmail credentials missing');
+  const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user, pass } });
+  await transporter.sendMail({ from: user, to: item.to, subject: item.subject || 'Nanda Media', text: item.message || '' });
+}
 
-// BOT batch me messages yahan bhejta hai
-app.post('/api/send', checkAuth, async (req, res) => {
+async function sendInstagram(item, creds) {
+  if (!['dm', 'comment', 'story_reply'].includes(item.igEvent) || Number(item.igHoursAgo) > 24) {
+    throw new Error('Blocked by Meta 24h rule');
+  }
+  const igId = creds.userId || process.env.INSTAGRAM_USER_ID;
+  const token = creds.accessToken || process.env.INSTAGRAM_ACCESS_TOKEN;
+  if (!igId || !token) throw new Error('Instagram keys missing');
+  const r = await fetch(`https://graph.facebook.com/v20.0/${igId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ recipient: { id: item.to }, message: { text: item.message || '' } })
+  });
+  if (!r.ok) throw new Error(`Instagram HTTP ${r.status}`);
+}
+
+async function sendSms(item, creds) {
+  const apiKey = creds.apiKey || process.env.FAST2SMS_API_KEY;
+  if (!apiKey) throw new Error('SMS API key missing');
+  const num = String(item.to || '').replace(/\D/g, '').slice(-10);
+  const r = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+    method: 'POST',
+    headers: { authorization: apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ route: 'q', message: item.message || '', numbers: num })
+  });
+  if (!r.ok) throw new Error(`SMS HTTP ${r.status}`);
+}
+
+app.post('/api/send', requireAuth, async (req, res) => {
   const { channel, items = [], config = {} } = req.body || {};
-  if (channel !== 'whatsapp') {
-    return res.status(400).json({ error: 'Abhi sirf whatsapp channel chalta hai' });
-  }
   const creds = config.creds || {};
-  if (!creds.phoneNumberId || !creds.accessToken) {
-    return res.status(400).json({ error: 'WhatsApp Phone Number ID aur Access Token BOT me daalo' });
-  }
-
   const results = [];
-  for (const it of items) {
+  for (const item of items) {
     try {
-      const data = await sendWhatsApp({
-        to: it.to,
-        message: it.message,
-        phoneId: creds.phoneNumberId,
-        token: creds.accessToken,
-        templateName: config.whatsappTemplateName,
-        languageCode: config.whatsappLanguageCode,
-        variables: it.variables,
-      });
-      results.push({
-        id: it.id,
-        status: 'sent',
-        messageId: data.messages && data.messages[0] ? data.messages[0].id : '',
-      });
+      if (channel === 'whatsapp') await sendWhatsApp(item, creds, config.whatsappTemplateName);
+      else if (channel === 'gmail') await sendGmail(item, creds);
+      else if (channel === 'instagram') await sendInstagram(item, creds);
+      else if (channel === 'sms') await sendSms(item, creds);
+      else throw new Error(`Unsupported channel: ${channel}`);
+      results.push({ id: item.id, status: 'sent', reason: 'Gaya' });
     } catch (err) {
-      results.push({ id: it.id, status: 'failed', reason: errText(err) });
+      results.push({ id: item.id, status: 'failed', reason: err.message });
     }
   }
-  res.json({ results });
+  res.json({ ok: true, results });
 });
 
-app.listen(PORT, () => {
-  console.log(`Nanda Media Proxy port ${PORT} pe chal raha hai`);
+app.post('/api/notify-team', requireAuth, async (req, res) => {
+  const { username, message, reel } = req.body || {};
+  const sentTo = [];
+  try {
+    if (ok(process.env.GMAIL_USER) && ok(process.env.GMAIL_APP_PASSWORD)) {
+      const target = String(username || '').includes('@') ? username : process.env.GMAIL_USER;
+      await sendGmail({ to: target, subject: `Nanda Alert: ${reel || 'Update'}`, message: String(message || '') }, {});
+      sentTo.push('gmail');
+    }
+    if (ok(process.env.TELEGRAM_BOT_TOKEN) && ok(process.env.TELEGRAM_CHAT_ID)) {
+      await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, text: `${reel || 'Alert'}\n${message || ''}` })
+      });
+      sentTo.push('telegram');
+    }
+    res.json({ ok: true, sentTo });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
-  
+
+app.listen(Number(process.env.PORT || 3001), () => console.log('Nanda 4-Channel Proxy running'));
