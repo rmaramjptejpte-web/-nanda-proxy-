@@ -264,7 +264,8 @@ app.get('/api/me', requireAuth, async (req, res) => {
   });
 });
 
-// --- Hidden Power Vault ---app.post('/api/vault/unlock', requireAuth, async (req, res) => {
+// --- Hidden Power Vault ---
+app.post('/api/vault/unlock', requireAuth, async (req, res) => {
   const vEmail = (process.env.VAULT_EMAIL || process.env.PANEL_EMAIL || '').trim().toLowerCase();
   const vPass = process.env.VAULT_PASSWORD || process.env.PANEL_PASSWORD || '';
   const email = String(req.body.email || '').trim().toLowerCase();
