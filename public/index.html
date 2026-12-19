@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nanda Media Message Center</title>
+  <meta name="description" content="Internal marketing agency messaging workstation for Nanda Media." />
+  <meta name="theme-color" content="#0F172A" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F172A'/%3E%3Cpath d='M16 20h32v20H28l-12 8V20z' fill='%23FFFFFF'/%3E%3Ccircle cx='25' cy='30' r='2.5' fill='%231E40AF'/%3E%3Ccircle cx='32' cy='30' r='2.5' fill='%231E40AF'/%3E%3Ccircle cx='39' cy='30' r='2.5' fill='%231E40AF'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-muted: #F1F5F9;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --ink: #0F172A;
+      --ink-muted: #475569;
+      --ink-subtle: #64748B;
+      --primary: #1E40AF;
+      --primary-hover: #1E3A8A;
+      --primary-soft: #EFF6FF;
+      --success: #15803D;
+      --success-soft: #F0FDF4;
+      --warning: #B45309;
+      --warning-soft: #FFFBEB;
+      --danger: #B91C1C;
+      --danger-soft: #FEF2F2;
+      --radius: 10px;
+      --radius-sm: 7px;
+      --font-sans: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+    .hidden { display: none !important; }
+    .meta-sep { color: var(--ink-subtle); margin: 0 4px; }
+    .status-text-ok { color: var(--success); font-weight: 600; }
+    .status-text-err { color: var(--danger); font-weight: 600; }
+    .status-text-warn { color: var(--warning); font-weight: 600; }
+
+    /* Login Screen */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(180deg, #EFF6FF 0%, #F8FAFC 55%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px 22px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    .login-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--ink);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      margin-bottom: 14px;
+    }
+    .login-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 18px 0 16px;
+    }
+    .login-tab {
+      min-height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-muted);
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .login-tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-family: 'Plus Jakarta Sans', var(--font-sans);
+      font-weight: 700;
+      font-size: 17px;
+      color: var(--ink);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .role-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #BFDBFE;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 8px 12px;
+      min-height: 44px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .nav-btn:hover { background: var(--surface-muted); color: var(--ink); }
+    .nav-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+      border-color: #BFDBFE;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Layout */
+    .container { max-width: 1240px; margin: 0 auto; padding: 16px; }
+    @media (min-width: 768px) { .container { padding: 24px; } }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .step-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      min-height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .step-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .step-btn.done { border-color: #BBF7D0; background: var(--success-soft); color: var(--success); }
+    .step-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 768px) { .panel { padding: 22px; } }
+    .panel-title { margin: 0 0 6px 0; font-size: 18px; font-weight: 700; color: var(--ink); }
+    .panel-sub { margin: 0 0 16px 0; font-size: 14px; color: var(--ink-muted); }
+    .divider { height: 1px; background: var(--border); margin: 16px 0; border: 0; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 1024px) { .grid-2 { grid-template-columns: 1fr 1.15fr; align-items: start; } }
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 768px) { .form-grid { grid-template-columns: 1fr 1fr; } }
+
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 768px) { .metrics-strip { grid-template-columns: repeat(5, 1fr); } }
+    .metric-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+    }
+    .metric-label { font-size: 12px; color: var(--ink-subtle); margin-bottom: 4px; }
+    .metric-val { font-size: 19px; font-weight: 700; color: var(--ink); }
+
+    label.field-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+    input[type="text"], input[type="password"], input[type="url"], input[type="email"], input[type="tel"], input[type="number"], select, textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+        input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.12);
+    }
+    textarea { min-height: 92px; resize: vertical; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 16px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-muted); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { min-height: 40px; padding: 6px 12px; font-size: 13px; }
+    .btn-lg { min-height: 48px; padding: 12px 20px; font-size: 15px; width: 100%; }
+    @media (min-width: 640px) { .btn-lg-auto { width: auto; } }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-outline-danger { background: var(--surface); border-color: #FECACA; color: var(--danger); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    .check-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (min-width: 640px) { .check-grid { grid-template-columns: repeat(4, 1fr); } }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .check-item input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+    .notice {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+    .notice-info { background: var(--primary-soft); border-color: #BFDBFE; color: #1E3A8A; }
+    .notice-success { background: var(--success-soft); border-color: #BBF7D0; color: #14532D; }
+    .notice-warn { background: var(--warning-soft); border-color: #FDE68A; color: #78350F; }
+    .notice-danger { background: var(--danger-soft); border-color: #FECACA; color: #7F1D1D; }
+
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-muted); font-weight: 600; color: var(--ink); white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    .text-right { text-align: right; }
+
+    .chat-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 12px;
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .chat-msg { padding: 10px 12px; border-radius: var(--radius-sm); font-size: 14px; max-width: 92%; white-space: pre-wrap; }
+    .chat-msg.bot { background: var(--surface); border: 1px solid var(--border); align-self: flex-start; }
+    .chat-msg.user { background: var(--primary); color: #fff; align-self: flex-end; }
+    .chat-msg.note { background: var(--warning-soft); border: 1px solid #FDE68A; color: #78350F; align-self: stretch; max-width: 100%; font-size: 13px; }
+
+    .draft-block { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; margin-bottom: 14px; background: var(--surface); }
+    .draft-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--ink-muted); margin-bottom: 10px; align-items: center; }
+    .sample-box { background: var(--surface-muted); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
+
+    .client-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+
+    .vault-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .pill-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      min-height: 44px;
+    }
+    .pill-switch input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    /* Floating Help Bot */
+    #nmhelp-btn {
+      position: fixed;
+      right: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      z-index: 50;
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 18px;
+      min-height: 48px;
+      font-size: 15px;
+      font-weight: 700;
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+    #nmhelp-panel {
+      position: fixed;
+      right: 10px;
+      left: 10px;
+      bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+      z-index: 50;
+      max-width: 440px;
+      margin-left: auto;
+      background: #fff;
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      max-height: 70vh;
+    }
+    .nmh-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 700; }
+    .nmh-tabs { display: flex; gap: 6px; padding: 8px 10px; }
+    .nmh-tab { flex: 1; min-height: 40px; padding: 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg); font-size: 14px; cursor: pointer; font-weight: 600; }
+    .nmh-tab.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .nmh-body { padding: 10px; overflow-y: auto; flex: 1; }
+    .nmh-msg { margin: 6px 0; padding: 8px 10px; border-radius: 10px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+    .nmh-msg.u { background: var(--primary); color: #fff; margin-left: 24px; }
+    .nmh-msg.b { background: var(--surface-muted); margin-right: 24px; }
+    .nmh-row { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <!-- LOGIN GATE -->
+  <section id="login-screen" class="login-wrap">
+    <div class="login-card">
+      <div class="login-logo">NM</div>
+      <h1 style="margin:0 0 4px 0; font-size:21px;">Nanda Media Message Center</h1>
+      <p style="margin:0; font-size:14px; color:var(--ink-muted);">सुरक्षित लॉगिन करके अपना कार्य शुरू करें।</p>
+
+      <div class="login-tabs">
+        <button type="button" class="login-tab active" id="tab-login-guest">Guest लॉगिन</button>
+        <button type="button" class="login-tab" id="tab-login-dev">Developer लॉगिन</button>
+      </div>
+
+      <div id="login-error" class="notice notice-danger hidden"></div>
+
+      <form id="guest-login-form">
+        <div style="margin-bottom:12px;">
+          <label class="field-label" for="guest-email">आपका Gmail *</label>
+          <input type="email" id="guest-email" placeholder="example@gmail.com" required />
+        </div>
+        <div style="margin-bottom:16px;">
+          <label class="field-label" for="guest-phone">10 अंकों का मोबाइल नंबर *</label>
+          <input type="tel" id="guest-phone" placeholder="9876543210" maxlength="13" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg" id="guest-login-btn">आगे बढ़ें</button>
+      </form>
+
+      <form id="dev-login-form" class="hidden">
+        <div style="margin-bottom:12px;">
+          <label class="field-label" for="dev-email">Developer Gmail *</label>
+          <input type="email" id="dev-email" placeholder="nanda.media.official@gmail.com" required />
+        </div>
+        <div style="margin-bottom:16px;">
+          <label class="field-label" for="dev-password">Password *</label>
+          <input type="password" id="dev-password" placeholder="आपका Developer Password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg" id="dev-login-btn">Developer लॉगिन करें</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span>Nanda Media</span>
+          <span class="role-badge" id="user-role-badge">Guest</span>
+        </div>
+        <nav class="nav-links" aria-label="मुख्य नेविगेशन">
+          <button class="nav-btn active" data-view="workspace" id="nav-workspace">मुख्य कार्य</button>
+          <button class="nav-btn" data-view="worklogs" id="nav-worklogs">किया गया काम</button>
+          <button class="nav-btn" data-view="stop" id="nav-stop">STOP नंबर</button>
+          <button class="nav-btn" data-view="billing" id="nav-billing">हिसाब</button>
+          <button class="nav-btn hidden" data-view="settings" id="nav-settings">सेटिंग्स</button>
+        </nav>
+        <div class="topbar-actions">
+          <button class="btn btn-sm btn-outline-danger hidden" id="disconnect-btn">सत्र मिटाएँ</button>
+          <button class="btn btn-sm" id="logout-btn">लॉगआउट</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="global-banner" class="notice hidden" role="status"></div>
+      <div id="active-client-bar" class="client-bar hidden"></div>
+
+      <!-- VIEW: WORKSPACE (Steps 1-5) -->
+      <section id="view-workspace">
+        <div class="stepper" id="workspace-stepper">
+        
+          <button class="step-btn active" data-step="1" id="step-tab-1">1. क्लाइंट जोड़ें</button>
+          <button class="step-btn" data-step="2" id="step-tab-2" disabled>2. शीट अपलोड</button>
+          <button class="step-btn" data-step="3" id="step-tab-3" disabled>3. AI संदेश निर्माण</button>
+          <button class="step-btn" data-step="4" id="step-tab-4" disabled>4. पुष्टि</button>
+          <button class="step-btn" data-step="5" id="step-tab-5" disabled>5. भेजें</button>
+        </div>
+
+        <!-- Step 1 -->
+        <div id="step-1" class="panel">
+          <h1 class="panel-title">नया क्लाइंट सत्र शुरू करें</h1>
+          <p class="panel-sub">हर क्लाइंट का डेटा केवल इस सत्र की ब्राउज़र मेमोरी में रहता है।</p>
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="client-name">व्यवसाय / क्लाइंट का नाम *</label>
+              <input type="text" id="client-name" placeholder="उदा. रूपम सैलून / डॉ. शर्मा क्लिनिक" />
+            </div>
+            <div>
+              <label class="field-label" for="client-type">व्यवसाय का प्रकार *</label>
+              <select id="client-type">
+                <option value="salon">सैलून / ब्यूटी पार्लर (Salon)</option>
+                <option value="doctor">डॉक्टर / क्लिनिक (Doctor)</option>
+                <option value="school">स्कूल / कॉलेज (School)</option>
+                <option value="shop">दुकान / शोरूम (Shop)</option>
+                <option value="coaching">कोचिंग / संस्थान (Coaching)</option>
+                <option value="restaurant">रेस्तरां / कैफ़े (Restaurant)</option>
+                <option value="other">अन्य (खुद लिखें)</option>
+              </select>
+            </div>
+          </div>
+          <div id="client-type-other-wrap" class="hidden" style="margin-top:12px;">
+            <label class="field-label" for="client-type-other">अन्य व्यवसाय का विवरण *</label>
+            <input type="text" id="client-type-other" placeholder="उदा. जिम, रियल एस्टेट, कार सर्विस" />
+          </div>
+          <div style="margin-top:16px;">
+            <label class="field-label">चैनल चुनें *</label>
+            <div class="check-grid">
+              <label class="check-item"><input type="checkbox" name="client-channel" value="whatsapp" checked /> WhatsApp</label>
+              <label class="check-item"><input type="checkbox" name="client-channel" value="sms" /> SMS</label>
+              <label class="check-item"><input type="checkbox" name="client-channel" value="gmail" /> Gmail</label>
+              <label class="check-item"><input type="checkbox" name="client-channel" value="instagram" /> Instagram</label>
+            </div>
+          </div>
+          <div style="margin-top:18px;" class="btn-row">
+            <button class="btn btn-primary btn-lg btn-lg-auto" id="start-client-btn">क्लाइंट सत्र शुरू करें</button>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="step-2" class="panel hidden">
+          <h2 class="panel-title">ग्राहक शीट अपलोड करें (CSV या Excel)</h2>
+          <p class="panel-sub">कॉलम: name, phone, instagram, gmail, service, date, consent (yes/no), language (वैकल्पिक)।</p>
+          <div class="btn-row" style="margin-bottom:14px;">
+            <input type="file" id="sheet-file-input" accept=".csv,.xlsx,.xls" style="max-width:340px;" />
+            <button class="btn" id="download-sample-csv-btn">नमूना CSV डाउनलोड करें</button>
+          </div>
+          <div id="sheet-read-confirm" class="notice notice-info hidden"></div>
+          <div id="sheet-summary-area" class="hidden">
+            <div class="metrics-strip" id="sheet-metrics"></div>
+            <div id="language-suggest-box" class="notice notice-warn hidden"></div>
+            <div id="language-groups-summary" style="margin-bottom:14px;"></div>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <input type="text" id="sheet-search" placeholder="नाम, नंबर या सेवा से खोजें..." style="max-width:260px;" />
+              <select id="sheet-lang-filter" style="max-width:200px;"><option value="all">सभी भाषाएँ</option></select>
+              <select id="sheet-phone-filter" style="max-width:200px;">
+                <option value="all">सभी पंक्तियाँ</option>
+                <option value="valid">केवल मान्य +91 फ़ोन</option>
+                <option value="invalid">केवल अमान्य फ़ोन</option>
+              </select>
+            </div>
+            <div class="table-wrap" style="max-height:340px; overflow-y:auto;">
+              <table>
+                <thead><tr><th>नाम</th><th>फ़ोन (+91)</th><th>Gmail</th><th>Instagram</th><th>सेवा</th><th>तारीख़</th><th>भाषा</th></tr></thead>
+                <tbody id="sheet-preview-tbody"></tbody>
+              </table>
+            </div>
+            <div style="margin-top:16px;">
+              <button class="btn btn-primary btn-lg btn-lg-auto" id="proceed-to-ai-btn">आगे बढ़ें: AI संदेश बनवाएँ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div id="step-3" class="hidden">
+          <div class="grid-2">
+            <div class="panel">
+              <h2 class="panel-title">आज क्या करना है?</h2>
+              <p class="panel-sub">ग्राहकों के असली नाम, फ़ोन या ईमेल कभी भी AI को नहीं भेजे जाते।</p>
+              <div class="chat-box" id="chat-history"></div>
+              <div style="margin-bottom:10px;">
+                <label class="field-label" for="draft-channel">किस चैनल के लिए संदेश बनाना है?</label>
+                <select id="draft-channel"></select>
+              </div>
+              <div style="margin-bottom:10px;">
+                <div style="font-size:12px; color:var(--ink-subtle); margin-bottom:6px;">त्वरित विषय:</div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-sm chip-prompt" data-prompt="पिछली सेवा के बाद विनम्र फॉलो-अप और फीडबैक संदेश">फॉलो-अप</button>
+                  <button type="button" class="btn btn-sm chip-prompt" data-prompt="नए ऑफ़र और छूट की जानकारी दें">नया ऑफ़र</button>
+                  <button type="button" class="btn btn-sm chip-prompt" data-prompt="त्योहार की शुभकामना के साथ विशेष छूट का निमंत्रण">त्योहार छूट</button>
+                  <button type="button" class="btn btn-sm chip-prompt" data-prompt="3 महीने से न आए ग्राहकों को दोबारा आने का निमंत्रण">3 महीने रिमाइंडर</button>
+                </div>
+              </div>
+              <details style="margin-bottom:12px; border:1px solid var(--border-strong); border-radius:10px; padding:10px;">
+                <summary style="cursor:pointer; font-weight:600;">क्लाइंट ब्रीफ / बिज़नेस की जानकारी</summary>
+                <div style="margin-top:10px;">
+                  <label class="field-label" for="brief-text">ब्रीफ / सेवाएँ / दाम / ऑफ़र</label>
+                  <textarea id="brief-text" placeholder="क्लाइंट ने जो ब्रीफ दिया वह यहाँ लिखें"></textarea>
+                  <label class="field-label" for="brief-file" style="margin-top:8px;">ब्रीफ फ़ाइल (.txt, .md, .docx)</label>
+                  <input type="file" id="brief-file" accept=".txt,.md,.docx" />
+                  <label class="field-label" for="brief-site" style="margin-top:8px;">वेबसाइट / Instagram टेक्स्ट</label>
+                  <textarea id="brief-site" placeholder="मुख्य जानकारी यहाँ पेस्ट करें"></textarea>
+                </div>
+              </details>
+              <div style="margin-bottom:10px;">
+                <label class="field-label" for="campaign-instruction">आपका निर्देश *</label>
+                <textarea id="campaign-instruction" placeholder="आज ग्राहकों को क्या संदेश भेजना है?"></textarea>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="generate-drafts-btn">AI से समूह संदेश बनवाएँ</button>
+                <button class="btn" id="suggest-ideas-btn">विचार पूछें</button>
+              </div>
+            </div>
+            <div class="panel">
+              <h2 class="panel-title">भाषा समूह ड्राफ़्ट और सैंपल</h2>
+              <p class="panel-sub">AI हर समूह के लिए संदेश लिखता है और खुद 3 राउंड तक जाँचकर सुधारता है।</p>
+              <div id="drafts-container">
+                <div class="notice">अभी कोई ड्राफ़्ट नहीं बना है।</div>
+              </div>
+              <div id="step3-next-wrap" class="hidden" style="margin-top:14px;">
+                <button class="btn btn-success btn-lg" id="proceed-to-confirm-btn">पुष्टि स्क्रीन पर जाएँ</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4 -->
+        <div id="step-4" class="panel hidden">
+          <h2 class="panel-title">अभियान भेजने से पहले अंतिम पुष्टि</h2>
+          <p class="panel-sub">संख्या, सैंपल संदेश और कुल बिल (₹10 प्रति संदेश) जाँच लें।</p>
+          <div id="confirm-summary-content"></div>
+          <div class="btn-row" style="margin-top:18px;">
+            <button class="btn btn-success btn-lg btn-lg-auto" id="confirm-send-yes-btn">हाँ, भेजो</button>
+            <button class="btn btn-outline-danger btn-lg btn-lg-auto" id="confirm-send-no-btn">रुको (वापस जाएँ)</button>
+          </div>
+        </div>
+
+        <!-- Step 5 -->
+        <div id="step-5" class="panel hidden">
+          <h2 class="panel-title">संदेश भेजें</h2>
+          <p class="panel-sub">हर चैनल के लिए मैनुअल (एक-एक करके) या ऑटो-सेंड (सभी एक साथ) चुनें।</p>
+          <div class="btn-row" id="send-channel-tabs" style="margin-bottom:14px;"></div>
+          <div class="notice" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <strong>तरीका चुनें:</strong>
+              <span id="send-channel-eligible-info" style="color:var(--ink-muted); margin-left:8px;"></span>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-sm" id="choose-mode-a-btn">मैनुअल (एक-एक करके)</button>
+              <button class="btn btn-sm" id="choose-mode-b-btn">ऑटो-सेंड (सभी एक साथ)</button>
+            </div>
+          </div>
+          <div class="notice" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+            <div><strong>अभियान पूरा हुआ?</strong> क्लाइंट को भेजने के लिए AI रिपोर्ट बनाएँ और काम की शीट में सेव करें।</div>
+            <div class="btn-row">
+              <button class="btn btn-sm btn-success" id="send-all-api-btn">सभी टेस्टेड चैनल भेजें</button>
+              <button class="btn btn-sm btn-primary" id="step5-ai-report-btn">AI क्लाइंट रिपोर्ट बनाएँ</button>
+            </div>
+          </div>
+          <div id="mode-a-panel" class="hidden"></div>
+          <div id="mode-b-panel" class="hidden"></div>
+        </div>
+      </section>
+
+      <!-- VIEW: PERMANENT WORK LOG SHEET -->
+      <section id="view-worklogs" class="panel hidden">
+        <h2 class="panel-title">किया गया काम (Permanent Sheet)</h2>
+        <p class="panel-sub">अब तक किए गए हर क्लाइंट अभियान का स्थायी रिकॉर्ड। ग्राहकों के नाम/नंबर इसमें नहीं रहते।</p>
+        <div class="btn-row" style="margin-bottom:14px; justify-content:space-between;">
+          <input type="text" id="worklog-filter" placeholder="क्लाइंट या चैनल से खोजें..." style="max-width:260px;" />
+          <div class="btn-row">
+            <button class="btn btn-sm" id="worklog-manual-btn">+ नया काम जोड़ें</button>
+            <button class="btn btn-sm btn-primary" id="worklog-csv-btn">CSV डाउनलोड करें</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>तारीख़</th>
+                <th>क्लाइंट</th>
+                <th>व्यवसाय</th>
+                <th>चैनल</th>
+                <th class="text-right">संदेश</th>
+                <th class="text-right">राशि (₹)</th>
+                <th>विवरण</th>
+                <th>द्वारा</th>
+                <th>क्लाइंट रिपोर्ट</th>
+              </tr>
+            </thead>
+            <tbody id="worklogs-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW: STOP NUMBERS -->
+      <section id="view-stop" class="panel hidden">
+        <h2 class="panel-title">STOP नंबर प्रबंधन</h2>
+        <p class="panel-sub">जिन ग्राहकों ने STOP कहा है उनके नंबर यहाँ पेस्ट करें (एक लाइन में एक)।</p>
+        <div id="stop-no-client-warn" class="notice notice-warn hidden">पहले "मुख्य कार्य" में कोई क्लाइंट सत्र शुरू करें।</div>
+        <div id="stop-active-area">
+          <label class="field-label" for="stop-paste-input">STOP नंबर पेस्ट करें</label>
+          <textarea id="stop-paste-input" placeholder="9876543210&#10;+919811122233"></textarea>
+          <div class="btn-row" style="margin-top:10px;">
+            <button class="btn btn-danger" id="add-stop-btn">STOP सूची में जोड़ें</button>
+          </div>
+          <hr class="divider" />
+          <h3 style="margin:0 0 8px 0; font-size:15px;">STOP सूची (<span class="tabular" id="stop-count-label">0</span>)</h3>
+          <div id="stop-list-container" class="notice">अभी कोई STOP नंबर नहीं है।</div>
+        </div>
+      </section>
+
+      <!-- VIEW: BILLING -->
+      <section id="view-billing" class="panel hidden">
+        <h2 class="panel-title">क्लाइंट हिसाब (बिलिंग)</h2>
+        <p class="panel-sub">सिर्फ़ तारीख़, क्लाइंट, चैनल, संदेश संख्या और राशि (₹10 प्रति संदेश) स्थायी रूप से सुरक्षित रहती है।</p>
+        <div class="btn-row" style="margin-bottom:14px; justify-content:space-between;">
+          <div class="btn-row">
+            <select id="billing-client-filter" style="max-width:240px;"><option value="all">सभी क्लाइंट</option></select>
+            <div id="billing-total-summary" style="font-weight:700; font-size:15px;"></div>
+          </div>
+          <button class="btn btn-primary" id="download-billing-csv-btn">बिलिंग CSV डाउनलोड करें</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>तारीख़</th><th>क्लाइंट</th><th>व्यवसाय</th><th>चैनल</th><th class="text-right">संदेश</th><th class="text-right">राशि (₹)</th></tr></thead>
+            <tbody id="billing-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW: DEVELOPER SETTINGS & HIDDEN POWER VAULT (NEVER SHOWN TO GUEST) -->
+      <section id="view-settings" class="hidden">
+        <!-- Locked Vault Gate -->
+        <div id="vault-lock-card" class="panel" style="max-width:480px; margin:0 auto;">
+          <h2 class="panel-title">सेटिंग्स लॉक है</h2>
+          <p class="panel-sub">AI API चाबियाँ, Proxy/Channel सेटिंग्स और Hidden Observer केवल Vault Password से खुलते हैं।</p>
+          <div style="margin-bottom:12px;">
+            <label class="field-label" for="vault-email">Vault Gmail</label>
+            <input type="email" id="vault-email" placeholder="parihardeepaksingh449@gmail.com" />
+          </div>
+          <div style="margin-bottom:14px;">
+            <label class="field-label" for="vault-password">Vault Password</label>
+            <input type="password" id="vault-password" placeholder="आपका Vault Password" />
+          </div>
+          <button class="btn btn-primary btn-lg" id="vault-unlock-btn">अनलॉक करें</button>
+        </div>
+
+        <!-- Unlocked Vault -->
+        <div id="vault-open-panel" class="panel hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div>
+              <h2 class="panel-title" style="margin-bottom:2px;">Hidden Power Control (Developer Only)</h2>
+              <p class="panel-sub" style="margin:0;">Guests ko ye settings ya API keys kabhi nahi dikhti.</p>
+            </div>
+            <button class="btn btn-sm btn-outline-danger" id="vault-lock-btn">Vault Lock करें</button>
+          </div>
+
+          <div class="vault-tabs">
+            <button class="btn btn-sm btn-primary vault-tab" data-vtab="hp1">HP1: AI APIs</button>
+            <button class="btn btn-sm vault-tab" data-vtab="hp2">HP2: 4 Channels</button>
+            <button class="btn btn-sm vault-tab" data-vtab="hp3">HP3: Observer & Watcher</button>
+          </div>
+
+          <!-- HP1 -->
+          <div id="vtab-hp1">
+            <div class="btn-row" style="margin-bottom:14px;">
+              <label class="pill-switch"><input type="checkbox" id="cfg-hp1" checked /> HP1 (AI) चालू</label>
+              <button class="btn btn-sm btn-primary" id="save-hp1-btn">AI सेटिंग्स सेव करें</button>
+            </div>
+            <div id="vault-providers-list"></div>
+            <div class="panel" style="background:var(--bg); margin-top:14px;">
+              <h3 style="margin:0 0 10px 0; font-size:15px;">नया OpenAI-Compatible AI जोड़ें</h3>
+              <div class="form-grid">
+                <div><label class="field-label">नाम</label><input type="text" id="v-custom-name" placeholder="DeepSeek / Together" /></div>
+                <div><label class="field-label">Base URL</label><input type="url" id="v-custom-url" placeholder="https://api.deepseek.com/v1" /></div>
+                <div><label class="field-label">Model</label><input type="text" id="v-custom-model" placeholder="deepseek-chat" /></div>
+                <div><label class="field-label">API Key</label><input type="password" id="v-custom-key" placeholder="sk-..." /></div>
+              </div>
+              <button class="btn btn-sm btn-primary" style="margin-top:10px;" id="v-add-custom-ai-btn">जोड़ें और सेव करें</button>
+            </div>
+          </div>
+
+          <!-- HP2 -->
+          <div id="vtab-hp2" class="hidden">
+            <div class="btn-row" style="margin-bottom:14px;">
+              <label class="pill-switch"><input type="checkbox" id="cfg-hp2" checked /> HP2 (Sending) चालू</label>
+              <button class="btn btn-sm" id="v-check-status-btn">4-Channel Status जाँचें</button>
+              <button class="btn btn-sm btn-primary" id="save-hp2-btn">Channel सेटिंग्स सेव करें</button>
+            </div>
+            <div id="v-channel-status" class="notice">Status जाँचने के लिए बटन दबाएँ।</div>
+            <div class="form-grid">
+              <div class="draft-block">
+              <strong>WhatsApp Cloud API</strong>
+                <label class="field-label" style="margin-top:8px;">Phone Number ID</label>
+                <input type="text" id="vc-wa-id" placeholder="खाली = Render .env use hoga" />
+                <label class="field-label" style="margin-top:8px;">Access Token <span id="vc-wa-state" class="meta-sep"></span></label>
+                <input type="password" id="vc-wa-tok" placeholder="नया डालने पर ही बदलेगा" />
+              </div>
+              <div class="draft-block">
+                <strong>SMS (Fast2SMS)</strong>
+                <label class="field-label" style="margin-top:8px;">API Key <span id="vc-sms-state" class="meta-sep"></span></label>
+                <input type="password" id="vc-sms-key" placeholder="नया डालने पर ही बदलेगा" />
+              </div>
+              <div class="draft-block">
+                <strong>Gmail SMTP</strong>
+                <label class="field-label" style="margin-top:8px;">Gmail Address</label>
+                <input type="email" id="vc-gm-user" placeholder="खाली = Render .env use hoga" />
+                <label class="field-label" style="margin-top:8px;">16-letter App Password <span id="vc-gm-state" class="meta-sep"></span></label>
+                <input type="password" id="vc-gm-pass" placeholder="नया डालने पर ही बदलेगा" />
+              </div>
+              <div class="draft-block">
+                <strong>Instagram Graph API</strong>
+                <label class="field-label" style="margin-top:8px;">Business User ID</label>
+                <input type="text" id="vc-ig-id" placeholder="खाली = Render .env use hoga" />
+                <label class="field-label" style="margin-top:8px;">Access Token <span id="vc-ig-state" class="meta-sep"></span></label>
+                <input type="password" id="vc-ig-tok" placeholder="नया डालने पर ही बदलेगा" />
+              </div>
+            </div>
+          </div>
+
+          <!-- HP3 -->
+          <div id="vtab-hp3" class="hidden">
+            <div class="btn-row" style="margin-bottom:14px;">
+              <label class="pill-switch"><input type="checkbox" id="cfg-hp3" checked /> HP3 (Watcher) चालू</label>
+              <label class="pill-switch" style="border-color:#FDE68A; background:#FFFBEB;"><input type="checkbox" id="cfg-ruk" /> RUK (Alerts Mute)</label>
+              <button class="btn btn-sm btn-primary" id="save-hp3-btn">सेव करें</button>
+              <button class="btn btn-sm" id="send-report-now-btn">7 PM रिपोर्ट अभी भेजें</button>
+            </div>
+            <div class="metrics-strip" id="vault-metrics"></div>
+
+            <h3 style="margin:14px 0 8px; font-size:15px;">Hidden Observer — 3-Strike Violations</h3>
+            <div class="table-wrap" style="max-height:240px; overflow-y:auto; margin-bottom:16px;">
+              <table>
+                <thead><tr><th>समय</th><th>User</th><th>Strike</th><th>कारण</th><th>क्या पूछा</th></tr></thead>
+                <tbody id="vault-strikes-tbody"></tbody>
+              </table>
+            </div>
+
+            <h3 style="margin:14px 0 8px; font-size:15px;">Guest Sessions & Duration</h3>
+            <div class="table-wrap" style="max-height:240px; overflow-y:auto; margin-bottom:16px;">
+              <table>
+                <thead><tr><th>Email</th><th>Phone</th><th>Role</th><th>समय (min)</th><th>Strikes</th><th>Action</th></tr></thead>
+                <tbody id="vault-sessions-tbody"></tbody>
+              </table>
+            </div>
+
+            <h3 style="margin:14px 0 8px; font-size:15px;">Central Blocklist</h3>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <input type="email" id="v-blk-email" placeholder="Gmail block karein" style="max-width:220px;" />
+              <input type="tel" id="v-blk-phone" placeholder="Phone (+91/10-digit)" style="max-width:190px;" />
+              <button class="btn btn-sm btn-danger" id="v-blk-add-btn">Block करें</button>
+            </div>
+            <div class="table-wrap" style="max-height:200px; overflow-y:auto; margin-bottom:16px;">
+              <table>
+                <thead><tr><th>Email</th><th>Phone</th><th>कारण</th><th>Action</th></tr></thead>
+                <tbody id="vault-blocked-tbody"></tbody>
+              </table>
+            </div>
+
+            <h3 style="margin:14px 0 8px; font-size:15px;">Activity Logs</h3>
+            <div class="table-wrap" style="max-height:240px; overflow-y:auto;">
+              <table>
+                <thead><tr><th>समय</th><th>Actor</th><th>Action</th><th>विवरण</th></tr></thead>
+                <tbody id="vault-logs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL -->
+  <div id="app-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="modal-title" style="margin:0 0 8px 0; font-size:17px;"></h3>
+      <div id="modal-body" style="font-size:14px; color:var(--ink-muted); margin-bottom:16px; white-space:pre-wrap;"></div>
+      <div id="modal-actions" class="btn-row" style="justify-content:flex-end;"></div>
+    </div>
+  </div>
+
+  <!-- HELP BOT -->
+  <button id="nmhelp-btn" type="button" class="hidden">❓ मदद</button>
+  <div id="nmhelp-panel" class="hidden" role="dialog" aria-label="मदद">
+    <div class="nmh-head"><span>मदद और समस्या</span><button type="button" id="nmh-close" class="btn btn-sm">बंद</button></div>
+    <div class="nmh-tabs">
+      <button type="button" class="nmh-tab on" data-tab="ask">पूछें</button>
+      <button type="button" class="nmh-tab" data-tab="report">समस्या बताएँ</button>
+    </div>
+    <div id="nmh-ask" class="nmh-body"><div id="nmh-chat"></div></div>
+    <div id="nmh-ask-row" class="nmh-row">
+      <input id="nmh-input" type="text" placeholder="यहाँ क्या करूँ? (नाम/नंबर न लिखें)" />
+      <button type="button" class="btn btn-primary btn-sm" id="nmh-send">भेजें</button>
+    </div>
+    <div id="nmh-report" class="nmh-body hidden">
+      <label class="field-label" for="nmh-what">क्या हुआ?</label>
+      <textarea id="nmh-what" placeholder="जैसे: शीट अपलोड करने पर समस्या आ रही है"></textarea>
+      <div class="btn-row" style="margin-top:10px;">
+        <button type="button" class="btn btn-primary btn-sm" id="nmh-send-mgr">मैनेजर को भेजें</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
